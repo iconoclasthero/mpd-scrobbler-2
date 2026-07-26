@@ -32,15 +32,33 @@ const helpMessage = `Usage: mpd-scrobbler-2 [options]
     --config <path>  # Path to config file (default: './config.toml')
     --db <path>      # Path to database for caching (default: './scrobble.db')
     --port <port>    # Port mpd running on (default: '6600')
+    --verbose        # Log the exact data submitted to each service
     --help           # Display this message
 `
 
 var (
-	config = flag.String("config", "./config.toml", "")
-	dbPath = flag.String("db", "./scrobble.db", "")
-	port   = flag.String("port", "6600", "")
-	help   = flag.Bool("help", false, "")
+	config  = flag.String("config", "./config.toml", "")
+	dbPath  = flag.String("db", "./scrobble.db", "")
+	port    = flag.String("port", "6600", "")
+	verbose = flag.Bool("verbose", false, "")
+	help    = flag.Bool("help", false, "")
 )
+
+func trackFromSong(s client.Song) scrobble.Track {
+	return scrobble.Track{
+		Artist:      s.Artist,
+		Album:       s.Album,
+		AlbumArtist: s.AlbumArtist,
+		Title:       s.Title,
+		Timestamp:   s.Start,
+
+		RecordingMBID:    s.RecordingMBID,
+		TrackMBID:        s.TrackMBID,
+		ReleaseMBID:      s.ReleaseMBID,
+		ReleaseGroupMBID: s.ReleaseGroupMBID,
+		ArtistMBID:       s.ArtistMBID,
+	}
+}
 
 func catchInterrupt() {
 	c := make(chan os.Signal, 1)
@@ -76,7 +94,7 @@ func main() {
 
 	apis := []scrobble.Scrobbler{}
 	for k, v := range conf {
-		api, err := scrobble.New(db, k, v)
+		api, err := scrobble.New(db, k, v, *verbose)
 		if err != nil {
 			log.Fatal(k, " ", err)
 		}
@@ -92,16 +110,18 @@ func main() {
 		for {
 			select {
 			case s := <-nowPlaying:
+				track := trackFromSong(s)
 				for _, api := range apis {
-					err := api.NowPlaying(s.Artist, s.Album, s.AlbumArtist, s.Title)
+					err := api.NowPlaying(track)
 					if err != nil {
 						log.Printf("[%s] err(NowPlaying): %s\n", api.Name(), err)
 					}
 				}
 
 			case s := <-toSubmit:
+				track := trackFromSong(s)
 				for _, api := range apis {
-					err := api.Scrobble(s.Artist, s.Album, s.AlbumArtist, s.Title, s.Start)
+					err := api.Scrobble(track)
 					if err != nil {
 						log.Printf("[%s] err(Scrobble): %s\n", api.Name(), err)
 					}

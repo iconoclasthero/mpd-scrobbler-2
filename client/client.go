@@ -68,6 +68,12 @@ func (c *Client) Song() Song {
 		AlbumArtist: c.song.AlbumArtist,
 		Title:       c.song.Title,
 		Start:       c.starttime,
+
+		RecordingMBID:    c.song.RecordingMBID,
+		TrackMBID:        c.song.TrackMBID,
+		ReleaseMBID:      c.song.ReleaseMBID,
+		ReleaseGroupMBID: c.song.ReleaseGroupMBID,
+		ArtistMBID:       c.song.ArtistMBID,
 	}
 }
 

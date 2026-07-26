@@ -8,6 +8,12 @@ type Song struct {
 	AlbumArtist string
 	Title       string
 	Start       time.Time
+
+	RecordingMBID    string
+	TrackMBID        string
+	ReleaseMBID      string
+	ReleaseGroupMBID string
+	ArtistMBID       string
 }
 
 func (s Song) String() string {

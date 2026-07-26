@@ -97,7 +97,13 @@ func (c *Client) readAttrs(terminator string) (attrs Attrs, err error) {
 		if z < 0 {
 			return nil, textproto.ProtocolError("can't parse line: " + line)
 		}
-		key := line[0:z]
+		// Normalize to lowercase: MPD's protocol docs specify tag names in
+		// lowercase, even though the wire format capitalizes standard tags
+		// (e.g. "Artist:") and upper-cases MusicBrainz tags (e.g.
+		// "MUSICBRAINZ_TRACKID:"). Normalizing here means every consumer of
+		// Attrs can use one consistent casing regardless of what MPD
+		// version, tag plugin, or file format produced the value.
+		key := strings.ToLower(line[0:z])
 		attrs[key] = line[z+2:]
 	}
 	return
@@ -105,6 +111,24 @@ func (c *Client) readAttrs(terminator string) (attrs Attrs, err error) {
 
 type Song struct {
 	Title, Artist, Album, AlbumArtist, File string
+
+	// MusicBrainz identifiers, lowercased. Note MPD/Picard's tag naming is
+	// legacy and easy to get backwards:
+	//   musicbrainz_trackid        -> the RECORDING id (the song itself)
+	//   musicbrainz_releasetrackid -> the TRACK id (this song on this specific release)
+	//   musicbrainz_albumid        -> the RELEASE id (the album)
+	//   musicbrainz_releasegroupid -> the RELEASE GROUP id (all editions of the album)
+	//   musicbrainz_artistid       -> the track-level artist id (NOT musicbrainz_albumartistid,
+	//                                 which is release-level and is "Various Artists" on
+	//                                 compilations). MPD returns multi-artist tags as a single
+	//                                 semicolon-delimited value (e.g. "id1;id2" or "id1; id2"),
+	//                                 not repeated lines, so this is left as the raw string and
+	//                                 split where it's consumed.
+	RecordingMBID    string
+	TrackMBID        string
+	ReleaseMBID      string
+	ReleaseGroupMBID string
+	ArtistMBID       string
 }
 
 type Pos struct {
@@ -119,7 +143,18 @@ func (c *Client) CurrentSong() (Song, error) {
 		return Song{}, nil
 	}
 
-	return Song{s["Title"], s["Artist"], s["Album"], s["AlbumArtist"], s["file"]}, nil
+	return Song{
+		Title:            s["title"],
+		Artist:           s["artist"],
+		Album:            s["album"],
+		AlbumArtist:      s["albumartist"],
+		File:             s["file"],
+		RecordingMBID:    strings.ToLower(s["musicbrainz_trackid"]),
+		TrackMBID:        strings.ToLower(s["musicbrainz_releasetrackid"]),
+		ReleaseMBID:      strings.ToLower(s["musicbrainz_albumid"]),
+		ReleaseGroupMBID: strings.ToLower(s["musicbrainz_releasegroupid"]),
+		ArtistMBID:       strings.ToLower(s["musicbrainz_artistid"]),
+	}, nil
 }
 
 func (c *Client) CurrentPos() (pos Pos, playing bool, err error) {

@@ -18,6 +18,12 @@ type Track struct {
 	AlbumArtist string
 	Title       string
 	Timestamp   time.Time
+
+	RecordingMBID    string `json:",omitempty"`
+	TrackMBID        string `json:",omitempty"`
+	ReleaseMBID      string `json:",omitempty"`
+	ReleaseGroupMBID string `json:",omitempty"`
+	ArtistMBID       string `json:",omitempty"`
 }
 
 type Database interface {
